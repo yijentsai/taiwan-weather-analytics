@@ -31,9 +31,11 @@ st.set_page_config(
 
 
 API_URL = "https://archive-api.open-meteo.com/v1/archive"
-DATA_LAG_DAYS = 0
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+DATA_LAG_DAYS = 6          # 歷史資料庫約晚 5 天,多留 1 天保險
 RAINY_MM = 1.0             # 雨天定義：日雨量 >= 1mm
-MIN_DAYS_PER_MONTH = 1
+MIN_DAYS_PER_MONTH = 20     # 過去的月份:要滿 20 天才算
+MIN_DAYS_CURRENT = 3        # 當月:至少 3 天就先顯示(標示尚未滿月)
 
 CITIES = {
     # 北部
@@ -98,7 +100,7 @@ INK = "#0F172A"
 # =============================================================================
 T = {
     "zh": {
-        "live": "即時氣候資料",
+        "live": "每日更新",
         "data_until": "資料更新至 {d}",
         "choose_city": "選擇觀測城市",
         "north": "北部地區",
@@ -212,7 +214,7 @@ T = {
         "scroll_hint": "👉 左右滑動查看完整內容",
     },
     "en": {
-        "live": "LIVE CLIMATE DATA",
+        "live": "DAILY UPDATE",
         "data_until": "Data through {d}",
         "choose_city": "Select city",
         "north": "Northern Region",
@@ -351,6 +353,31 @@ def fetch_weather(city: str, start_iso: str, end_iso: str) -> pd.DataFrame:
     return df
 
 
+# Get the newest days from the forecast API (it can return past days)
+@st.cache_data(ttl=60 * 60, show_spinner=False)
+def fetch_recent(city: str, past_days: int) -> pd.DataFrame:
+    _, _, lat, lon = CITIES[city]
+    params = {
+        "latitude": lat, "longitude": lon,
+        "daily": "temperature_2m_mean,temperature_2m_max,temperature_2m_min,precipitation_sum",
+        "past_days": past_days, "forecast_days": 1,
+        "timezone": "Asia/Taipei",
+    }
+    r = requests.get(FORECAST_URL, params=params, timeout=30)
+    r.raise_for_status()
+    d = r.json()["daily"]
+    df = pd.DataFrame({
+        "date": pd.to_datetime(d["time"]),
+        "tmean": d["temperature_2m_mean"],
+        "tmax": d["temperature_2m_max"],
+        "tmin": d["temperature_2m_min"],
+        "rain": d["precipitation_sum"],
+    })
+    df = df.dropna(subset=["tmean"]).reset_index(drop=True)
+    df["rain"] = df["rain"].fillna(0.0)
+    return df
+
+
 def last30_metrics(df: pd.DataFrame) -> dict:
     end = df["date"].max()
     start = end - pd.Timedelta(days=29)
@@ -378,7 +405,16 @@ def monthly_table(df: pd.DataFrame) -> pd.DataFrame:
         temp=("tmean", "mean"), rain=("rain", "sum"), days=("rainy", "sum"), n=("tmean", "size")
     ).reset_index()
 
-    return g
+    # 資料最新的那個月 = 當月
+    last_date = df["date"].max()
+    is_cur = (g["year"] == last_date.year) & (g["month"] == last_date.month)
+    # 過去的月份要滿 MIN_DAYS_PER_MONTH 天;當月至少 MIN_DAYS_CURRENT 天
+    keep = (g["n"] >= MIN_DAYS_PER_MONTH) | (is_cur & (g["n"] >= MIN_DAYS_CURRENT))
+    g = g[keep].copy()
+    g["partial"] = (g["year"] == last_date.year) & (g["month"] == last_date.month) & (g["n"] < MIN_DAYS_PER_MONTH)
+    # 尚未滿月:雨量是累積值,只有幾天會偏低,所以不顯示,只留溫度
+    g.loc[g["partial"], ["rain", "days"]] = np.nan
+    return g.reset_index(drop=True)
 
 
 def norm_doy(ts) -> int:
@@ -1090,6 +1126,12 @@ def build_ai_context(city, metrics, signals, summary, years, monthly, df):
     lines.append("\n【全部月份統計】")
 
     for _, r in monthly.iterrows():
+        if r["partial"]:
+            lines.append(
+                f"{int(r['year'])}/{int(r['month']):02d}："
+                f"均溫 {r['temp']:.1f}°C(尚未滿月,只有 {int(r['n'])} 天資料,僅供參考)"
+            )
+            continue
         lines.append(
             f"{int(r['year'])}/{int(r['month']):02d}："
             f"均溫 {r['temp']:.1f}°C，"
@@ -1260,16 +1302,35 @@ with col_brand:
 
 # ---- 取資料 ----
 today = datetime.now(ZoneInfo("Asia/Taipei")).date()
-end_req = today - timedelta(days=DATA_LAG_DAYS)
-start_req = date(end_req.year - 3, 1, 1)
-try:
-    with st.spinner(t("loading")):
-        df = fetch_weather(city, start_req.isoformat(), end_req.isoformat())
-    if df.empty:
-        raise ValueError("empty dataset")
-except Exception as exc:
-    st.error(t("load_error", e=exc))
+archive_end = today - timedelta(days=DATA_LAG_DAYS)
+start_req = date(archive_end.year - 3, 1, 1)
+
+# Part 1: the archive API. If it fails, step back a few days and try again.
+df = None
+last_error = None
+for extra_days in (0, 2, 4):
+    try_end = archive_end - timedelta(days=extra_days)
+    try:
+        with st.spinner(t("loading")):
+            df = fetch_weather(city, start_req.isoformat(), try_end.isoformat())
+        if not df.empty:
+            break
+    except Exception as exc:
+        last_error = exc
+        df = None
+
+if df is None or df.empty:
+    st.error(t("load_error", e=last_error or "empty dataset"))
     st.stop()
+
+# Part 2: fill the newest days (up to yesterday) from the forecast API
+try:
+    recent = fetch_recent(city, DATA_LAG_DAYS + 8)
+    recent = recent[(recent.date > df.date.max()) & (recent.date.dt.date < today)]
+    if not recent.empty:
+        df = pd.concat([df, recent], ignore_index=True)
+except Exception:
+    pass   # keep going with the archive data only
 
 end = df["date"].max()
 years = list(range(end.year - 3, end.year + 1))
@@ -1409,6 +1470,12 @@ with st.container(key="sec2"):
     with c4:
         bar_metric = st.segmented_control("bar_metric", ["temp", "rain", "days"], default="rain", key="bar_metric_new", format_func=lambda x: t("m_" + x), label_visibility="collapsed")
     plot_monthly(monthly, years, bar_metric or "rain", lang, t, as_bar=True)
+    if monthly["partial"].any():
+        p = monthly[monthly["partial"]].iloc[0]
+        if lang == "zh":
+            st.caption(f"⚠️ {int(p['month'])} 月尚未滿月,目前只有 {int(p['n'])} 天資料:溫度僅供參考,雨量與雨天數不顯示")
+        else:
+            st.caption(f"⚠️ Month {int(p['month'])} is not complete yet ({int(p['n'])} days of data): temperature is indicative only, rainfall is hidden")
 
 
 
