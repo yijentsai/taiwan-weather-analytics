@@ -1205,6 +1205,14 @@ else:
         f'<div class="kpi-top"><div class="kpi-label">{esc(t("next_signal"))}</div><div class="kpi-icon">✓</div></div>'
         f'<div class="name" style="font-size:24px;">{esc(t("all_done"))}</div>')
 
+# Show which dates "last 30 days" covers
+r_start = end - pd.Timedelta(days=29)
+if lang == "zh":
+    st.caption(f"📅 近 30 天 = {r_start:%Y/%m/%d} – {end:%Y/%m/%d};去年同期為前一年的同一段日期")
+else:
+    st.caption(f"📅 Last 30 days = {r_start:%b %d, %Y} – {end:%b %d, %Y}; “last year” is the same dates one year earlier")
+
+
 st.markdown(
     '<div class="kpi-row">'
     f'<div class="kpi"><div class="kpi-top"><div class="kpi-label">{esc(t("kpi_temp"))}</div><div class="kpi-icon">🌡️</div></div>'
