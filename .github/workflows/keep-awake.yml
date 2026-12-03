@@ -22,7 +22,7 @@ jobs:
       - name: Open the app in a real browser
         env:
           # ↓↓↓ 把這裡換成你網站的完整網址 ↓↓↓
-          APP_URL: "https://你的網站網址.streamlit.app/"
+          APP_URL: "https://taiwan-weather-analytics-qkyw7jp4gz2q9zmezsx8ob.streamlit.app/"
         run: |
           cat > wake.py <<'PY'
           import os, sys, time
