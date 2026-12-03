@@ -1,0 +1,54 @@
+name: Keep Streamlit app awake
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"     # 每 6 小時一次(UTC 時間),12 小時內一定會有人訪問
+  workflow_dispatch:           # 讓你可以手動按按鈕測試
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+
+      - name: Open the app in a real browser
+        env:
+          # ↓↓↓ 把這裡換成你網站的完整網址 ↓↓↓
+          APP_URL: "https://你的網站網址.streamlit.app/"
+        run: |
+          cat > wake.py <<'PY'
+          import os, sys, time
+          from playwright.sync_api import sync_playwright
+
+          url = os.environ["APP_URL"]
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page()
+              page.goto(url, wait_until="domcontentloaded", timeout=90000)
+              time.sleep(5)
+
+              # 如果 App 睡著了,按下「喚醒」按鈕
+              btn = page.get_by_role("button", name="Yes, get this app back up!")
+              if btn.count() > 0:
+                  print("App was asleep, clicking wake-up button")
+                  btn.first.click()
+                  time.sleep(60)
+              else:
+                  print("App was already awake")
+                  time.sleep(15)
+
+              # 確認網站真的載入了(任何一個 frame 裡看到標題就算成功)
+              ok = any("Taiwan Weather Analytics" in f.content() for f in page.frames)
+              print("App loaded:", ok)
+              browser.close()
+              sys.exit(0 if ok else 1)
+          PY
+          python wake.py
