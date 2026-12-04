@@ -2,7 +2,7 @@ name: Keep Streamlit app awake
 
 on:
   schedule:
-    - cron: "0 */6 * * *"     # 每 6 小時一次(UTC 時間),12 小時內一定會有人訪問
+    - cron: "23 */3 * * *"
   workflow_dispatch:           # 讓你可以手動按按鈕測試
 
 jobs:
