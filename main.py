@@ -774,7 +774,7 @@ def plot_weekly(df: pd.DataFrame, rng: str, t) -> None:
         marker_color="rgba(122,170,205,0.45)",
         marker_line_width=0,
         legendrank=3,
-        hovertemplate="%{x|%Y/%m/%d}<br>週降雨量：%{y:.1f} mm<extra></extra>"
+        hovertemplate="%{x|%Y/%m/%d}<br>" + t("wk_rain") + "：%{y:.1f} mm<extra></extra>"
     ), secondary_y=True)
 
     fig.add_trace(go.Scatter(
@@ -794,7 +794,7 @@ def plot_weekly(df: pd.DataFrame, rng: str, t) -> None:
         x=w.date, y=w.tmean, mode="lines",
         line=dict(color="#E05D38", width=2.5),
         name=t("wk_avg"), legendrank=1,
-        hovertemplate="%{x|%Y/%m/%d}<br>週均溫：%{y:.1f}°C<extra></extra>"
+        hovertemplate="%{x|%Y/%m/%d}<br>" + t("wk_avg") + "：%{y:.1f}°C<extra></extra>"
     ), secondary_y=False)
 
 
