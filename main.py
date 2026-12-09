@@ -151,6 +151,7 @@ T = {
         "temp_axis": "氣溫 (°C)", "rain_axis": "週雨量 (mm)",
         "wk_avg": "週均溫", "wk_range": "週溫差區間", "wk_rain": "週降雨量",
         "wk_max": "週最高溫", "wk_min": "週最低溫",
+        "wk_avg_tip": "週均溫(7 天平均)", "wk_rain_tip": "週降雨量(7 天合計)",
         "sec2": "02 · 年度基準",
         "sec2_title": "歷年同月份比較",
         "sec2_sub": "各月份比歷年偏暖、偏冷，還是偏濕。",
@@ -265,6 +266,7 @@ T = {
         "temp_axis": "Temperature (°C)", "rain_axis": "Weekly rain (mm)",
         "wk_avg": "Weekly mean", "wk_range": "Weekly range", "wk_rain": "Weekly rain",
         "wk_max": "Weekly high", "wk_min": "Weekly low",
+        "wk_avg_tip": "Average temp (7-day avg)", "wk_rain_tip": "Rainfall (7-day total)",
         "sec2": "02 · YEAR-OVER-YEAR",
         "sec2_title": "Same-month comparison across years",
         "sec2_sub": "See whether each month ran warmer, cooler or wetter than past years.",
@@ -774,7 +776,7 @@ def plot_weekly(df: pd.DataFrame, rng: str, t) -> None:
         marker_color="rgba(122,170,205,0.45)",
         marker_line_width=0,
         legendrank=3,
-        hovertemplate="%{x|%Y/%m/%d}<br>" + t("wk_rain") + "：%{y:.1f} mm<extra></extra>"
+        hovertemplate="%{x|%Y/%m/%d}<br>" + t("wk_rain_tip") + ": %{y:.1f} mm<extra></extra>"
     ), secondary_y=True)
 
     fig.add_trace(go.Scatter(
@@ -794,7 +796,7 @@ def plot_weekly(df: pd.DataFrame, rng: str, t) -> None:
         x=w.date, y=w.tmean, mode="lines",
         line=dict(color="#E05D38", width=2.5),
         name=t("wk_avg"), legendrank=1,
-        hovertemplate="%{x|%Y/%m/%d}<br>" + t("wk_avg") + "：%{y:.1f}°C<extra></extra>"
+        hovertemplate="%{x|%Y/%m/%d}<br>" + t("wk_avg_tip") + ": %{y:.1f}°C<extra></extra>"
     ), secondary_y=False)
 
 
