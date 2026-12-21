@@ -4,8 +4,7 @@
 
 A bilingual (English / 繁體中文) Streamlit dashboard that turns three years of daily temperature and rainfall data for 22 Taiwanese cities and counties into seasonal-timing signals for apparel retail: when to launch seasonal products, how to plan stock, and when to run campaigns.
 
-![Uploading image.png…]()
-
+![App screenshot](docs/screenshot.png)
 
 ## Why I built this
 
