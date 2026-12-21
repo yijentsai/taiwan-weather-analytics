@@ -1330,5 +1330,6 @@ with st.container(key="sec4"):
 
 st.markdown(f'<div class="footnote">{esc(t("footnote"))}</div>', unsafe_allow_html=True)
 
+
 github_text = "在 GitHub 查看專案說明" if lang == "zh" else "View project on GitHub"
-st.link_button(hithub_text, "https://github.com/yijentsai/taiwan-weather-analytics")
+st.link_button(github_text, "https://github.com/yijentsai/taiwan-weather-analytics")
