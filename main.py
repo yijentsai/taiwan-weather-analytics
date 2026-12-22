@@ -151,6 +151,7 @@ T = {
         "temp_axis": "氣溫 (°C)", "rain_axis": "週雨量 (mm)",
         "wk_avg": "週均溫", "wk_range": "週溫差區間", "wk_rain": "週降雨量",
         "wk_max": "週最高溫", "wk_min": "週最低溫",
+        "due_now": "預計就是這幾天", "overdue": "尚未達成 · 已晚於歷年平均 {n} 天",
         "wk_avg_tip": "週均溫(7 天平均)", "wk_rain_tip": "週降雨量(7 天合計)",
         "sec2": "02 · 年度基準",
         "sec2_title": "歷年同月份比較",
@@ -266,6 +267,7 @@ T = {
         "temp_axis": "Temperature (°C)", "rain_axis": "Weekly rain (mm)",
         "wk_avg": "Weekly mean", "wk_range": "Weekly range", "wk_rain": "Weekly rain",
         "wk_max": "Weekly high", "wk_min": "Weekly low",
+        "due_now": "Due about now", "overdue": "Not reached · {n} days later than usual",
         "wk_avg_tip": "Average temp (7-day avg)", "wk_rain_tip": "Rainfall (7-day total)",
         "sec2": "02 · YEAR-OVER-YEAR",
         "sec2_title": "Same-month comparison across years",
@@ -1006,8 +1008,14 @@ def progress_html(signals, summary, years, end, t) -> str:
             cls, right, sub = "ok", f"{cur.month}/{cur.day}", t("this_year_found")
         elif summary[k]["est"]:
             e = summary[k]["est"]
-            n = max(0, (pd.Timestamp(e) - end).days)
-            cls, right, sub = "wait", f"{e.month}/{e.day}", f"{t('est_label')} · {t('days_after', n=n)}"
+            n = (pd.Timestamp(e) - end).days
+            if n > 0:
+                sub = f"{t('est_label')} · {t('days_after', n=n)}"
+            elif n == 0:
+                sub = t("due_now")
+            else:
+                sub = t("overdue", n=-n)
+            cls, right = "wait", f"{e.month}/{e.day}"
         else:
             cls, right, sub = "none", "—", t("not_reached")
         rows += (f'<div class="prog-row {cls}"><span class="prog-dot"></span>'
@@ -1188,15 +1196,29 @@ if metrics["temp_prev"] is not None:
 else:
     sub_t = sub_r = sub_d = "—"
 
-next_key = next((k for k, *_ in SEASONS if signals[k].get(years[-1]) is None), None)
-if next_key:
-    est = summary[next_key]["est"]
-    if est:
+# Seasons not triggered yet this year, with days until their historical-average date
+pending = []
+for k, *_ in SEASONS:
+    if signals[k].get(years[-1]) is None:
+        e = summary[k]["est"]
+        pending.append((k, e, (pd.Timestamp(e) - end).days if e else None))
+
+# Prefer a pending season whose date is still ahead; otherwise look at next year's first season
+upcoming = next(((k, e, n) for k, e, n in pending if n is not None and n > 0), None)
+next_key, est_line = None, ""
+if upcoming:
+    next_key, est, n = upcoming
+    est_line = t("est_line", d=f"{est.month}/{est.day}", n=n)
+else:
+    first_key = SEASONS[0][0]
+    if summary[first_key]["avg_md"]:
+        next_key = first_key
+        m, d = summary[first_key]["avg_md"]
+        est = date(years[-1] + 1, m, d)
         n = (pd.Timestamp(est) - end).days
-        est_line = (t("est_line", d=f"{est.month}/{est.day}", n=n) if n > 0
-                    else t("est_soon", d=f"{est.month}/{est.day}"))
-    else:
-        est_line = t("not_reached")
+        est_line = t("est_line", d=f"{est.year}/{m}/{d}", n=n)
+
+if next_key:
     dark_card = (
         f'<div class="kpi-top"><div class="kpi-label">{esc(t("next_signal"))}</div><div class="kpi-icon">⚡</div></div>'
         f'<div class="name">{esc(t(next_key))}</div>'
