@@ -265,7 +265,7 @@ T = {
         "sec1_sub": "Top: weekly min–max and mean temperature. Bottom: weekly cumulative rainfall.",
         "rng_all": "All years", "rng_1y": "Last 1 year", "rng_6m": "Last 6 months",
         "temp_axis": "Temperature (°C)", "rain_axis": "Weekly rain (mm)",
-        "wk_avg": "Weekly mean", "wk_range": "Weekly range", "wk_rain": "Weekly rain",
+        "wk_avg": "Average temperature", "wk_range": "Temperature range", "wk_rain": "Rainfall",
         "wk_max": "Weekly high", "wk_min": "Weekly low",
         "due_now": "Due about now", "overdue": "Not reached · {n} days later than usual",
         "wk_avg_tip": "Average temp (7-day avg)", "wk_rain_tip": "Rainfall (7-day total)",
