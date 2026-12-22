@@ -1015,7 +1015,10 @@ def progress_html(signals, summary, years, end, t) -> str:
                 sub = t("due_now")
             else:
                 sub = t("overdue", n=-n)
-            cls, right = "wait", f"{e.month}/{e.day}"
+            cls = "wait"
+            right = (f'<span style="display:block;font-size:11px;font-weight:600;'
+                     f'color:#94A3B8;letter-spacing:.04em;">{esc(t("hist_avg"))}</span>'
+                     f'{e.month}/{e.day}')
         else:
             cls, right, sub = "none", "—", t("not_reached")
         rows += (f'<div class="prog-row {cls}"><span class="prog-dot"></span>'
